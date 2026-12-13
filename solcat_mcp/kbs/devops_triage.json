@@ -1,0 +1,52 @@
+{
+  "name": "DevOps 生产故障根因研判库",
+  "description": "面向连接池打满、慢 SQL、发布回滚与 DNS 故障的确定性推理规则集",
+  "version": "1.0",
+  "author": "SOLCAT",
+  "rules": [
+    {
+      "id": "OPS-01",
+      "name": "数据库连接池阻塞",
+      "conditions": [
+        { "key": "API延迟飙升", "op": "==", "value": "是" },
+        { "key": "DB连接池打满", "op": "==", "value": "是" }
+      ],
+      "actions": [
+        { "key": "中间判断", "value": "数据库层I/O阻塞", "cf": 1.0, "action_type": "assert" }
+      ],
+      "cf": 0.90,
+      "priority": 9,
+      "enabled": true
+    },
+    {
+      "id": "OPS-02",
+      "name": "慢查询全表扫描定位",
+      "conditions": [
+        { "key": "中间判断", "op": "==", "value": "数据库层I/O阻塞" },
+        { "key": "存在全表扫描慢SQL", "op": "==", "value": "是" }
+      ],
+      "actions": [
+        { "key": "根因结论", "value": "缺失索引慢SQL拖垮连接池", "cf": 1.0, "action_type": "assert" },
+        { "key": "建议", "value": "立即限流保护连接池，对全表扫描字段在线创建复合索引", "cf": 1.0, "action_type": "recommend" }
+      ],
+      "cf": 0.92,
+      "priority": 10,
+      "enabled": true
+    },
+    {
+      "id": "OPS-03",
+      "name": "新版本发布回归退化",
+      "conditions": [
+        { "key": "API延迟飙升", "op": "==", "value": "是" },
+        { "key": "近期刚发布新版本", "op": "==", "value": "是" }
+      ],
+      "actions": [
+        { "key": "根因结论", "value": "新版本发布引入性能退化", "cf": 1.0, "action_type": "assert" },
+        { "key": "建议", "value": "优先执行金丝雀回滚，对比发布前后下游调用放大倍数", "cf": 1.0, "action_type": "recommend" }
+      ],
+      "cf": 0.88,
+      "priority": 11,
+      "enabled": true
+    }
+  ]
+}
